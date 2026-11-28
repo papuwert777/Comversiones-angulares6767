@@ -1,0 +1,469 @@
+```html
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NERV // MAGI - Sistema de Análisis Angular</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Tipografía técnica estilo Evangelion / HUD -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       VARIABLES DE TEMA NERV / MAGI (MODO NORMAL NARANJA VS MODO ALERTA ROJO)
+       ========================================================================== */
+    :root {
+      --bg-void: #050507;
+      --bg-panel: rgba(14, 12, 10, 0.88);
+      --bg-card: rgba(24, 18, 12, 0.78);
+      --primary: #ff6a00;
+      --primary-bright: #ff9d00;
+      --primary-dim: rgba(255, 106, 0, 0.22);
+      --primary-glow: rgba(255, 106, 0, 0.45);
+      --secondary: #39ff14; /* Verde EVA-01 */
+      --secondary-dim: rgba(57, 255, 20, 0.18);
+      --accent-cyan: #00f0ff;
+      --danger: #ff1e1e;
+      --text-main: #ffedd5;
+      --text-muted: #b88655;
+      --grid-line: rgba(255, 106, 0, 0.08);
+    }
+
+    body.alert-mode {
+      --bg-void: #090202;
+      --bg-panel: rgba(22, 6, 6, 0.92);
+      --bg-card: rgba(36, 8, 8, 0.85);
+      --primary: #ff1e1e;
+      --primary-bright: #ff5555;
+      --primary-dim: rgba(255, 30, 30, 0.28);
+      --primary-glow: rgba(255, 30, 30, 0.65);
+      --secondary: #ffb000;
+      --secondary-dim: rgba(255, 176, 0, 0.2);
+      --accent-cyan: #ff3b3b;
+      --text-main: #ffe4e6;
+      --text-muted: #d46a6a;
+      --grid-line: rgba(255, 30, 30, 0.12);
+    }
+
+    /* Barras de ecualizador táctico del reproductor MAGI */
+    .eq-bar {
+      width: 5px;
+      height: 8px;
+      background: var(--secondary);
+      border-radius: 1px;
+      transition: height 0.14s ease, background-color 0.25s ease;
+      box-shadow: 0 0 6px var(--secondary-dim);
+    }
+
+    .track-pill-active {
+      border-color: var(--secondary) !important;
+      background: var(--secondary-dim) !important;
+      box-shadow: 0 0 12px var(--secondary-dim);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-void);
+      color: var(--text-main);
+      font-family: 'Rajdhani', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 50% 0%, var(--primary-dim) 0%, transparent 65%),
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    /* Patrón hexagonal sutil de fondo (AT-Field / MAGI) */
+    .hex-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.25;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100' fill='none' stroke='%23ff6a00' stroke-opacity='0.14' stroke-width='1'/%3E%3Cpath d='M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34' fill='none' stroke='%23ff6a00' stroke-opacity='0.14' stroke-width='1'/%3E%3C/svg%3E");
+    }
+
+    /* Líneas de escaneo CRT */
+    .crt-scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      background: linear-gradient(
+        rgba(18, 16, 16, 0) 50%,
+        rgba(0, 0, 0, 0.28) 50%
+      );
+      background-size: 100% 4px;
+    }
+
+    .font-mono-tech {
+      font-family: 'Share Tech Mono', monospace;
+    }
+
+    .font-display {
+      font-family: 'Orbitron', sans-serif;
+    }
+
+    /* Paneles con cortes tácticos (Clip-path) */
+    .nerv-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--primary);
+      box-shadow: 0 0 18px rgba(0, 0, 0, 0.8), inset 0 0 15px var(--primary-dim);
+      position: relative;
+      backdrop-filter: blur(6px);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .nerv-cut-corner {
+      clip-path: polygon(
+        14px 0, 100% 0,
+        100% calc(100% - 14px), calc(100% - 14px) 100%,
+        0 100%, 0 14px
+      );
+    }
+
+    .nerv-card {
+      background: var(--bg-card);
+      border: 1px solid var(--primary-dim);
+      border-left: 3px solid var(--primary);
+      transition: all 0.2s ease;
+    }
+
+    .nerv-card:focus-within, .nerv-card:hover {
+      border-color: var(--primary);
+      box-shadow: 0 0 14px var(--primary-dim);
+    }
+
+    /* Inputs tácticos */
+    .nerv-input {
+      background: rgba(0, 0, 0, 0.65);
+      border: 1px solid var(--primary-dim);
+      color: var(--primary-bright);
+      font-family: 'Share Tech Mono', monospace;
+      transition: all 0.2s ease;
+    }
+
+    .nerv-input:focus {
+      outline: none;
+      border-color: var(--secondary);
+      box-shadow: 0 0 10px var(--secondary-dim);
+      color: #ffffff;
+    }
+
+    /* Quitar flechas por defecto de inputs numéricos */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+
+    /* Botones tácticos */
+    .nerv-btn {
+      background: rgba(255, 106, 0, 0.12);
+      border: 1px solid var(--primary);
+      color: var(--primary-bright);
+      font-family: 'Share Tech Mono', monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .nerv-btn:hover {
+      background: var(--primary);
+      color: #050505;
+      box-shadow: 0 0 14px var(--primary-glow);
+      font-weight: bold;
+    }
+
+    .nerv-btn:active {
+      transform: scale(0.97);
+    }
+
+    .nerv-btn-green {
+      border-color: var(--secondary);
+      color: var(--secondary);
+      background: var(--secondary-dim);
+    }
+
+    .nerv-btn-green:hover {
+      background: var(--secondary);
+      color: #050505;
+      box-shadow: 0 0 14px rgba(57, 255, 20, 0.5);
+    }
+
+    /* Franjas de precaución estilo Evangelion */
+    .hazard-stripe {
+      height: 8px;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--primary),
+        var(--primary) 10px,
+        #080808 10px,
+        #080808 20px
+      );
+    }
+
+    /* Animaciones de pulso y alerta */
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+
+    .animate-nerv-pulse {
+      animation: pulseGlow 1.8s infinite ease-in-out;
+    }
+
+    @keyframes alertBannerFlash {
+      0%, 100% { background-color: rgba(255, 30, 30, 0.25); }
+      50% { background-color: rgba(255, 30, 30, 0.65); }
+    }
+
+    body.alert-mode .alert-banner {
+      animation: alertBannerFlash 0.9s infinite;
+    }
+
+    /* Scrollbar personalizado */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #080808;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--primary);
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-orange-500 selection:text-black">
+  <!-- Capas visuales de atmósfera CRT y Red Hexagonal -->
+  <div class="hex-overlay"></div>
+  <div class="crt-scanlines"></div>
+
+  <!-- Notificación flotante tipo HUD (reemplazo elegante de alert()) -->
+  <div id="hud-toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 transform translate-y-4 transition-all duration-300">
+    <div class="nerv-panel px-4 py-3 rounded border-l-4 border-l-[#39ff14] flex items-center gap-3 shadow-2xl">
+      <span class="w-2.5 h-2.5 rounded-full bg-[#39ff14] animate-ping"></span>
+      <div>
+        <div class="text-[10px] font-mono-tech tracking-widest uppercase text-[#39ff14]">MAGI // NOTIFICACIÓN DE SISTEMA</div>
+        <div id="hud-toast-msg" class="text-sm font-mono-tech text-white">Datos copiados al portapapeles</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor Principal -->
+  <div class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 py-4 space-y-5">
+
+    <!-- ========================================================================
+         1. CABECERA TÁCTICA NERV // MAGI SYSTEM
+         ======================================================================== -->
+    <header class="nerv-panel rounded-lg overflow-hidden">
+      <div class="hazard-stripe"></div>
+
+      <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Identidad del Sistema -->
+        <div class="flex items-start sm:items-center gap-4">
+          <!-- Emblema SVG NERV / MAGI -->
+          <div class="shrink-0 w-14 h-14 rounded border border-[var(--primary)] bg-black/70 flex items-center justify-center relative">
+            <svg viewBox="0 0 100 100" class="w-11 h-11">
+              <polygon points="50,6 93,82 7,82" fill="none" stroke="var(--primary)" stroke-width="4"/>
+              <polygon points="50,24 78,74 22,74" fill="none" stroke="var(--secondary)" stroke-width="2" stroke-dasharray="4 2"/>
+              <circle cx="50" cy="56" r="8" fill="var(--primary)"/>
+              <text x="50" y="96" text-anchor="middle" fill="var(--primary-bright)" font-family="Orbitron" font-size="11" font-weight="bold">MAGI</text>
+            </svg>
+          </div>
+
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 text-[11px] font-mono-tech font-bold bg-[var(--primary)] text-black rounded-sm">
+                NERV // TOKYO-3
+              </span>
+              <span class="text-xs font-mono-tech tracking-widest text-[var(--secondary)]">
+                ● SISTEMA DE ANÁLISIS ANGULAR Y TRIGONOMETRÍA
+              </span>
+            </div>
+            <h1 class="font-display text-xl sm:text-2xl md:text-3xl font-black tracking-wider uppercase text-white mt-1">
+              MAGI ANGULAR CONVERTER <span class="text-[var(--primary)] text-base sm:text-lg font-mono-tech">v3.01</span>
+            </h1>
+            <p class="text-xs sm:text-sm font-mono-tech text-[var(--text-muted)]">
+              TERMINAL DE CONVERSIÓN MULTIDIMENSIONAL // SINCRONIZACIÓN GEOMÉTRICA EN TIEMPO REAL
+            </p>
+          </div>
+        </div>
+
+        <!-- Nodos MAGI + Reloj + Controles de Estado -->
+        <div class="flex flex-wrap items-center gap-3 justify-between lg:justify-end">
+          <!-- Estado de los 3 Supercomputadores MAGI -->
+          <div class="grid grid-cols-3 gap-1.5 bg-black/70 p-2 rounded border border-[var(--primary-dim)] font-mono-tech text-[10px]">
+            <div class="px-2 py-1 border border-[var(--secondary)]/50 bg-[var(--secondary-dim)] text-center rounded-sm">
+              <div class="text-[var(--secondary)] font-bold">MELCHIOR-1</div>
+              <div class="text-white/80">OK // SYNC</div>
+            </div>
+            <div class="px-2 py-1 border border-[var(--secondary)]/50 bg-[var(--secondary-dim)] text-center rounded-sm">
+              <div class="text-[var(--secondary)] font-bold">BALTHASAR-2</div>
+              <div class="text-white/80">OK // SYNC</div>
+            </div>
+            <div class="px-2 py-1 border border-[var(--secondary)]/50 bg-[var(--secondary-dim)] text-center rounded-sm">
+              <div class="text-[var(--secondary)] font-bold">CASPER-3</div>
+              <div class="text-white/80">OK // SYNC</div>
+            </div>
+          </div>
+
+          <!-- Reloj Táctico y Botones de Audio / Alerta -->
+          <div class="flex items-center gap-2">
+            <div class="bg-black/80 border border-[var(--primary-dim)] px-3 py-1.5 rounded text-right font-mono-tech">
+              <div class="text-[10px] text-[var(--text-muted)]">TIEMPO LOCAL</div>
+              <div id="tactical-clock" class="text-sm sm:text-base font-bold text-[var(--primary-bright)]">00:00:00</div>
+            </div>
+
+            <!-- Botón Sonido -->
+            <button id="btn-sound" onclick="toggleSound()" title="Activar/Silenciar efectos de sonido"
+              class="nerv-btn p-2.5 rounded flex flex-col items-center justify-center min-w-[54px]">
+              <span id="sound-icon" class="text-base leading-none">🔊</span>
+              <span id="sound-label" class="text-[9px] mt-1">SFX ON</span>
+            </button>
+
+            <!-- Botón Modo Alerta / Berserk -->
+            <button id="btn-alert" onclick="toggleAlertMode()"
+              class="nerv-btn px-3 py-2 rounded flex flex-col items-center justify-center border-2">
+              <span class="text-[10px] font-bold tracking-widest">ESTADO</span>
+              <span id="alert-label" class="text-xs font-extrabold">NORMAL</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de estado inferior de cabecera -->
+      <div class="alert-banner bg-black/80 border-t border-[var(--primary-dim)] px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono-tech">
+        <div class="flex items-center gap-3">
+          <span class="text-[var(--primary-bright)] font-bold" id="system-status-text">▶ MODO ESTÁNDAR: CONVERSIÓN DE PRECISIÓN ACTIVA</span>
+        </div>
+        <div class="flex items-center gap-4 text-[var(--text-muted)]">
+          <span>ÁNGULO NORMALIZADO: <strong id="header-norm-deg" class="text-white">45.00°</strong></span>
+          <span>CUADRANTE: <strong id="header-quadrant" class="text-[var(--secondary)]">I (+, +)</strong></span>
+        </div>
+      </div>
+
+      <!-- CONSOLA TÁCTICA DE AUDIO / BANDA SONORA MAGI -->
+      <div class="bg-black/90 border-t border-[var(--primary-dim)] px-4 py-3">
+        <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+          <!-- Info de pista activa + Ecualizador -->
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="shrink-0 w-10 h-10 rounded border border-[var(--secondary)]/60 bg-[var(--secondary-dim)] flex items-end justify-center gap-[3px] p-1.5" id="audio-eq-box">
+              <span class="eq-bar" style="height: 6px;"></span>
+              <span class="eq-bar" style="height: 14px;"></span>
+              <span class="eq-bar" style="height: 10px;"></span>
+              <span class="eq-bar" style="height: 18px;"></span>
+              <span class="eq-bar" style="height: 8px;"></span>
+            </div>
+            <div class="min-w-0 font-mono-tech">
+              <div class="flex flex-wrap items-center gap-2 text-[10px]">
+                <span class="text-[var(--secondary)] font-bold tracking-wider">MAGI AUDIO DECK // CANAL DE SEÑAL</span>
+                <span id="audio-stream-status" class="px-1.5 py-0.2 rounded bg-white/10 text-[var(--primary-bright)]">
+                  EN ESPERA
+                </span>
+              </div>
+              <div id="audio-current-title" class="text-xs sm:text-sm font-bold text-white truncate">
+                A Cruel Angel's Thesis (Opening - Versión Instrumental / Chiptune Synth para conversiones)
+              </div>
+              <div id="audio-sub-status" class="text-[11px] text-[var(--text-muted)] truncate">
+                Sintetizador armónico de conversión listo • Compatible con respaldo MAGI Synth
+              </div>
+            </div>
+          </div>
+
+          <!-- Selector de las 3 pistas -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 font-mono-tech text-[11px]">
+            <button id="track-btn-0" onclick="selectTrack(0)"
+              class="nerv-btn track-pill-active px-2.5 py-1.5 rounded text-left truncate">
+              <div class="text-[9px] text-[var(--secondary)] font-bold">PISTA 01 // CONVERSIÓN</div>
+              <div class="truncate">A Cruel Angel's Thesis (Inst / Synth)</div>
+            </button>
+            <button id="track-btn-1" onclick="selectTrack(1)"
+              class="nerv-btn px-2.5 py-1.5 rounded text-left truncate">
+              <div class="text-[9px] opacity-80">PISTA 02 // OPENING</div>
+              <div class="truncate">A Cruel Angel's Thesis (Opening)</div>
+            </button>
+            <button id="track-btn-2" onclick="selectTrack(2)"
+              class="nerv-btn px-2.5 py-1.5 rounded text-left truncate">
+              <div class="text-[9px] opacity-80">PISTA 03 // ENDING REI</div>
+              <div class="truncate">Fly Me to the Moon (Rei Ayanami)</div>
+            </button>
+          </div>
+
+          <!-- Controles Play/Pause, Detener y Volumen -->
+          <div class="flex flex-wrap items-center gap-2 font-mono-tech">
+            <button id="btn-play-pause" onclick="togglePlayback()"
+              class="nerv-btn-green nerv-btn px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1.5">
+              <span id="play-pause-icon">▶</span>
+              <span id="play-pause-label">REPRODUCIR</span>
+            </button>
+            <button onclick="stopPlayback()" title="Detener señal de audio"
+              class="nerv-btn px-2.5 py-1.5 rounded text-xs">
+              ■ STOP
+            </button>
+            <div class="flex items-center gap-1.5 bg-black/80 border border-[var(--primary-dim)] px-2.5 py-1.5 rounded">
+              <span class="text-[10px] text-[var(--text-muted)]">VOL</span>
+              <input id="audio-volume" type="range" min="0" max="100" value="65"
+                oninput="setAudioVolume(this.value)"
+                class="w-20 accent-[#ff6a00] cursor-pointer" />
+              <span id="audio-vol-label" class="text-[11px] text-[var(--primary-bright)] w-8 text-right">65%</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Elemento de audio HTML5 oculto para transmisión externa con respaldo automático -->
+        <audio id="magi-audio-player" preload="none" crossorigin="anonymous"></audio>
+      </div>
+    </header>
+
+    <!-- ========================================================================
+         2. SECCIÓN PRINCIPAL: CONVERSOR SIMULTÁNEO + RADAR UNITARIO INTERACTIVO
+         ======================================================================== -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- COLUMNA IZQUIERDA (7 cols): CONVERSIÓN SIMULTÁNEA EN TIEMPO REAL -->
+      <section class="lg:col-span-7 nerv-panel rounded-lg p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--primary-dim)] pb-3 mb-4">
+            <div>
+              <span class="text-[11px] font-mono-tech text-[var(--secondary)] tracking-widest">MÓDULO 01 // ENTRADA BIDIRECCIONAL</span>
+              <h2 class="font-display text-lg sm:text-xl font-bold text-white uppercase">Conversión Angular Simultánea</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="normalizeCurrentAngle()" class="nerv-btn text-xs px-2.5 py-1.5 rounded" title="Reducir ángulo al rango [0°, 360°)">
+                ⟳ Normalizar [0-360°]
+              </button>
+              <button onclick="resetAngle()" class="nerv-btn text-xs px-2.5 py-1.5 rounded">
+                ✕ Limpiar
+              </button>
+            </div>
+          </div>
+
+          <p class="text-xs font-mono-tech text-[var(--text-muted)] mb-4">
+            Ingresa un valor en <span class="text-white underline">cualquier unidad</span>; el núcleo MAGI sincronizará automáticamente las 5 escalas angulares.
+          </p>
+
+          <!-- GRID DE UNIDADES ANGULARES -->
+          <div class="space-y-3">
+
+            <!-- 1. GRADOS SEXAGESIMALES (DEG) -->
+            <div class="
